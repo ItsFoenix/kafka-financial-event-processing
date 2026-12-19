@@ -1,0 +1,48 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: kafka-topic-init
+  namespace: financial-events
+  labels:
+    app: kafka-topic-init
+spec:
+  backoffLimit: 6
+  template:
+    metadata:
+      labels:
+        app: kafka-topic-init
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: topic-init
+          image: apache/kafka:3.9.0
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: app-config
+          command:
+            - /bin/bash
+            - -c
+            - |
+              set -euo pipefail
+              echo "Waiting for Kafka broker at ${KAFKA_BOOTSTRAP_SERVERS}..."
+              until /opt/kafka/bin/kafka-topics.sh --bootstrap-server "${KAFKA_BOOTSTRAP_SERVERS}" --list >/dev/null 2>&1; do
+                sleep 3
+              done
+
+              echo "Creating main topic: ${KAFKA_TOPIC} (partitions=${KAFKA_TOPIC_PARTITIONS}, rf=${KAFKA_TOPIC_REPLICATION_FACTOR})"
+              /opt/kafka/bin/kafka-topics.sh --bootstrap-server "${KAFKA_BOOTSTRAP_SERVERS}" \
+                --create --if-not-exists \
+                --topic "${KAFKA_TOPIC}" \
+                --partitions "${KAFKA_TOPIC_PARTITIONS}" \
+                --replication-factor "${KAFKA_TOPIC_REPLICATION_FACTOR}"
+
+              echo "Creating DLQ topic: ${KAFKA_DLQ_TOPIC} (partitions=${KAFKA_TOPIC_PARTITIONS}, rf=${KAFKA_TOPIC_REPLICATION_FACTOR})"
+              /opt/kafka/bin/kafka-topics.sh --bootstrap-server "${KAFKA_BOOTSTRAP_SERVERS}" \
+                --create --if-not-exists \
+                --topic "${KAFKA_DLQ_TOPIC}" \
+                --partitions "${KAFKA_TOPIC_PARTITIONS}" \
+                --replication-factor "${KAFKA_TOPIC_REPLICATION_FACTOR}"
+
+              echo "Topic configuration:"
+              /opt/kafka/bin/kafka-topics.sh --bootstrap-server "${KAFKA_BOOTSTRAP_SERVERS}" --describe

@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - 00-namespace.yaml
+  - 01-configmap.yaml
+  - 02-secret.yaml
+  - 03-postgres.yaml
+  - 04-kafka-statefulset.yaml
+  - 05-kafka-topics-job.yaml
+  - 06-producer.yaml
+  - 07-analytics-consumer.yaml
+  - 08-fraud-consumer.yaml

@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# Environment & secrets
+.env
+.env.*
+
+# Temporary experiment & OS files
+.exp7_acked_*.txt
+.exp7_prod_*.log
+*.tmp
+*.log
+.DS_Store
+Thumbs.db
+
+
+docs/

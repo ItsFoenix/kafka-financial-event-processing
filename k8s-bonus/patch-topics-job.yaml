@@ -1,0 +1,43 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: kafka-topic-init
+  namespace: financial-events
+spec:
+  backoffLimit: 10
+  template:
+    spec:
+      containers:
+        - name: topic-init
+          command:
+            - /bin/bash
+            - -c
+            - |
+              set -euo pipefail
+              RF="${KAFKA_TOPIC_REPLICATION_FACTOR:-3}"
+              MIN_ISR="${KAFKA_TOPIC_MIN_INSYNC_REPLICAS:-2}"
+
+              echo "Waiting for all ${RF} Kafka brokers via ${KAFKA_BOOTSTRAP_SERVERS}..."
+              until [ "$(/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server "${KAFKA_BOOTSTRAP_SERVERS}" 2>/dev/null | grep -c '(id:' || true)" -ge "${RF}" ]; do
+                echo "Brokers not all registered yet; retrying in 3s..."
+                sleep 3
+              done
+
+              echo "Creating main topic: ${KAFKA_TOPIC} (partitions=${KAFKA_TOPIC_PARTITIONS}, rf=${RF}, min.insync.replicas=${MIN_ISR})"
+              /opt/kafka/bin/kafka-topics.sh --bootstrap-server "${KAFKA_BOOTSTRAP_SERVERS}" \
+                --create --if-not-exists \
+                --topic "${KAFKA_TOPIC}" \
+                --partitions "${KAFKA_TOPIC_PARTITIONS}" \
+                --replication-factor "${RF}" \
+                --config "min.insync.replicas=${MIN_ISR}"
+
+              echo "Creating DLQ topic: ${KAFKA_DLQ_TOPIC} (partitions=${KAFKA_TOPIC_PARTITIONS}, rf=${RF}, min.insync.replicas=${MIN_ISR})"
+              /opt/kafka/bin/kafka-topics.sh --bootstrap-server "${KAFKA_BOOTSTRAP_SERVERS}" \
+                --create --if-not-exists \
+                --topic "${KAFKA_DLQ_TOPIC}" \
+                --partitions "${KAFKA_TOPIC_PARTITIONS}" \
+                --replication-factor "${RF}" \
+                --config "min.insync.replicas=${MIN_ISR}"
+
+              echo "Topic configuration:"
+              /opt/kafka/bin/kafka-topics.sh --bootstrap-server "${KAFKA_BOOTSTRAP_SERVERS}" --describe
